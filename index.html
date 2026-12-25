@@ -145,6 +145,11 @@ h1 { font-family: var(--f-display); font-weight: 600; font-size: clamp(26px, 5vw
 .credit .full { display: none; }
 @media (min-width: 640px) { .credit .full { display: inline; } }
 body { padding-bottom: 76px; }
+
+/* พื้นหลังเฉพาะช่องแสดงโมเดล: สีดำ เพื่อให้เห็นกระดูกและอวัยวะชัด */
+.stage { background: radial-gradient(ellipse at 50% 42%, #14181b 0%, #000 72%); }
+.stage .loading { background: #000; color: #9fb3ba; }
+.stage .hint { background: rgba(20,24,27,.85); border-color: #2a3237; color: #aab9bf; }
 </style>
 
 <div class="wrap">
@@ -208,6 +213,153 @@ body { padding-bottom: 76px; }
       </div>
     </aside>
   </div>
+  
+<section class="card studio" id="studio">
+  <h2>ฝึกวาดกายวิภาค</h2>
+  <div class="sbar">
+    <select id="les" aria-label="บทเรียน"><option value="face">สัดส่วนใบหน้า</option><option value="body">สัดส่วนทั้งร่างกาย</option><option value="organ">ตำแหน่งอวัยวะภายใน</option><option value="hair">เส้นผม</option><option value="eye">ดวงตา</option><option value="nose">จมูก</option><option value="mouth">ปาก</option><option value="ear">หู</option><option value="free">วาดอิสระ / ลอกจากโมเดล</option></select>
+    <button type="button" class="tool" id="prev">ขั้นก่อน</button><button type="button" class="tool" id="next">ขั้นถัดไป</button>
+    <button type="button" class="tool" id="guide">ซ่อนเส้นครู</button><button type="button" class="tool" id="trace">ลอกมุมมองโมเดลนี้</button><button type="button" class="tool" id="split">ดูโมเดลคู่กัน</button>
+  </div>
+  <p id="steptext" aria-live="polite"></p>
+  <div class="sbar">
+    <button type="button" class="tool" id="penb" aria-pressed="true">ดินสอ</button><button type="button" class="tool" id="era" aria-pressed="false">ยางลบ</button>
+    <label>ขนาด <input type="range" id="size" min="1" max="14" value="3"></label><input type="color" id="ink" value="#12252c" aria-label="สีดินสอ">
+    <button type="button" class="tool" id="undo">ย้อนกลับ</button><button type="button" class="tool" id="clr">ล้างกระดาน</button><button type="button" class="tool" id="save">บันทึกรูป</button><button type="button" class="tool" id="print">พิมพ์</button>
+    <button type="button" class="tool solid" id="grade">ให้คะแนน</button><label class="tool">ใช้รูปถ่ายเป็นแบบ <input type="file" id="photo" accept="image/*" hidden></label>
+  </div>
+  <div class="sbar" id="adjbar" hidden><button type="button" class="tool solid" id="lock">ล็อกแบบแล้วเริ่มวาด</button><button type="button" class="tool" id="zin">ขยายแบบ</button><button type="button" class="tool" id="zout">ย่อแบบ</button></div>
+  <div class="desk" id="desk"><div class="paper"><canvas id="under" width="900" height="1200"></canvas><canvas id="draw" width="900" height="1200"></canvas></div></div>
+  <p id="score" aria-live="polite"></p><div id="out"></div>
+</section>
+<section class="card studio">
+  <h2>ค้นหาวิดีโอ YouTube</h2>
+  <div class="sbar"><input class="search" id="ytq" placeholder="เช่น กายวิภาคหัวใจ หรือวางลิงก์วิดีโอ"><button type="button" class="tool solid" id="ytgo">ค้นหา</button></div>
+  <details><summary>ตั้งค่า YouTube API key</summary><div class="sbar"><input class="search" id="ytkey" type="password" placeholder="วาง API key (เก็บไว้ในเครื่องนี้เท่านั้น)"></div></details>
+  <p id="ytmsg" aria-live="polite"></p><div id="player"></div><div id="ytres"></div>
+</section>
+<style>
+.studio{margin-top:0}.studio h2{font:600 20px var(--f-display);margin:0 0 8px}.sbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.sbar select{font:inherit;padding:6px;background:var(--stage);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.desk{display:grid;gap:12px;justify-content:center;grid-template-columns:minmax(0,640px)}.desk.two{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.paper{position:relative;aspect-ratio:3/4;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.paper canvas{position:absolute;inset:0;width:100%;height:100%}#draw{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mframe{position:absolute;pointer-events:none;border:1px solid var(--accent);background-image:linear-gradient(90deg,var(--accent) 1px,transparent 1px),linear-gradient(var(--accent) 1px,transparent 1px);background-size:25% 12.5%;opacity:.45}
+@media print{body *{visibility:hidden}#printimg{visibility:visible;position:fixed;inset:0;width:100%;height:100%;object-fit:contain}}
+#player iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px}#ytres{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+#ytres button{border:1px solid var(--line);background:var(--stage);border-radius:10px;padding:6px;text-align:left}#ytres img{width:100%}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id); let U=$('under').getContext('2d'); const D=$('draw').getContext('2d',{willReadFrequently:true}), cv=$('draw');
+let step=0, show=true, erase=false, pen=false, last=null, hist=[], traced=null;
+const L=(a,b,c,d)=>{U.beginPath();U.moveTo(a,b);U.lineTo(c,d);U.stroke()};
+const E=(x,y,rx,ry,t)=>{U.beginPath();U.ellipse(x,y,rx,ry,0,0,7);U.stroke();if(t)T(t,x-rx,y-ry-6)};
+const T=(t,x,y)=>U.fillText(t,x,y);
+const row=(y,t)=>{L(120,y,780,y);T(t,20,y+7)};
+// หัวสูง 130px สำหรับร่างกาย 7.5 หัว
+const H=n=>100+n*130;
+const body=()=>{E(450,H(.5),48,65);L(330,H(1.4),570,H(1.4));L(330,H(1.4),370,H(3));L(570,H(1.4),530,H(3));L(370,H(3),355,H(3.8));L(530,H(3),545,H(3.8));L(355,H(3.8),545,H(3.8));
+ [-1,1].forEach(d=>{L(450+d*120,H(1.4),450+d*150,H(2.9));L(450+d*150,H(2.9),450+d*170,H(4));E(450+d*175,H(4.3),14,36);L(450+d*60,H(3.8),450+d*52,H(5.5));L(450+d*52,H(5.5),450+d*45,H(7.4));E(450+d*52,H(7.4),28,12)})};
+const LES={
+face:[
+ ['วาดรูปไข่ ความกว้างราว 3/4 ของความสูง',()=>E(450,600,270,370)],
+ ['ลากเส้นกลางหน้า และเส้นตาที่กึ่งกลางความสูงศีรษะ',()=>{L(450,230,450,970);row(600,'ตา')}],
+ ['แบ่งหน้าเป็น 3 ส่วนเท่ากัน: ไรผม คิ้ว ฐานจมูก คาง',()=>{row(340,'ไรผม');row(550,'คิ้ว');row(760,'จมูก');row(970,'คาง')}],
+ ['ความกว้างหน้าประมาณ 5 ช่วงตา ระยะระหว่างตาเท่ากับ 1 ตา หูอยู่ระหว่างคิ้วกับฐานจมูก',()=>{[-108,108].forEach(d=>{E(450+d,600,54,24);E(450+d,600,18,18)});[-1,1].forEach(d=>E(450+d*295,655,28,105))}],
+ ['จมูกกว้างราวระยะระหว่างหัวตา ปากอยู่ที่ 1/3 จากฐานจมูกถึงคาง มุมปากตรงกับรูม่านตา',()=>{E(450,745,54,20);L(342,830,558,830)}]],
+body:[
+ ['แบ่งความสูงเป็น 7.5 ช่วงศีรษะ',()=>{for(let i=0;i<=7;i++)row(H(i),i+' หัว');row(H(7.5),'7.5');E(450,H(.5),48,65)}],
+ ['ไหล่กว้างราว 2 หัว หัวนมอยู่เส้น 2 สะดือราวเส้น 3',()=>{L(330,H(1.4),570,H(1.4));T('ไหล่',580,H(1.4));E(410,H(2),6,6);E(490,H(2),6,6);E(450,H(3),6,6)}],
+ ['กึ่งกลางร่างกายอยู่ที่หัวหน่าว ข้อศอกใกล้ระดับเอว ปลายนิ้วถึงกลางต้นขา',()=>{row(H(3.75),'กลางตัว');body()}]],
+organ:[
+ ['ร่างเค้าโครงร่างกายก่อน (ซ้ายของภาพคือด้านขวาของคนไข้)',body],
+ ['สมองในกะโหลก และปอดสองข้างในทรวงอก',()=>{E(450,H(.3),40,30,'สมอง');E(405,H(1.85),32,62,'ปอดขวา');E(498,H(1.85),30,60,'ปอดซ้าย')}],
+ ['หัวใจอยู่กลางอก เยื้องไปด้านซ้ายของคนไข้',()=>E(462,H(1.95),26,32,'หัวใจ')],
+ ['ตับอยู่ใต้กะบังลมด้านขวา กระเพาะอาหารอยู่ด้านซ้าย',()=>{L(375,H(2.3),525,H(2.3));E(418,H(2.48),45,24,'ตับ');E(488,H(2.55),27,22,'กระเพาะ')}],
+ ['ไตอยู่ด้านหลังสองข้างสันหลัง ลำไส้เต็มช่องท้อง กระเพาะปัสสาวะอยู่ในอุ้งเชิงกราน',()=>{E(405,H(2.8),14,25,'ไต');E(495,H(2.76),14,25,'ไต');E(450,H(3.15),55,45,'ลำไส้');E(450,H(3.65),18,16,'กระเพาะปัสสาวะ')}]],
+hair:[
+ ['ร่างกะโหลกและแนวไรผมก่อน',()=>{E(450,650,240,310);U.beginPath();U.moveTo(225,560);U.quadraticCurveTo(450,330,675,560);U.stroke()}],
+ ['เผื่อความหนาของผมให้ฟูออกนอกกะโหลก',()=>E(450,610,295,365)],
+ ['กำหนดรอยแสก แล้วแบ่งผมเป็นช่อใหญ่',()=>{[[190,620],[260,800],[700,800],[720,620]].forEach(p=>{U.beginPath();U.moveTo(390,265);U.quadraticCurveTo(p[0],300,p[0],p[1]);U.stroke()})}],
+ ['เติมเส้นย่อยตามทิศของช่อ เว้นบางส่วนเป็นแสง ปลายเส้นตวัดเบา',()=>{for(let i=0;i<9;i++){U.beginPath();U.moveTo(390,268);U.quadraticCurveTo(200+i*62,340,185+i*66,590+(i%3)*30);U.stroke()}}]],
+eye:[['ร่างทรงเมล็ดอัลมอนด์ หัวตาต่ำกว่าหางตาเล็กน้อย',()=>{U.beginPath();U.moveTo(150,620);U.quadraticCurveTo(430,400,750,580);U.quadraticCurveTo(470,780,150,620);U.stroke()}],
+ ['ม่านตาถูกเปลือกตาบนบังบางส่วน แล้วใส่รูม่านตา',()=>{E(450,600,105,105);E(450,600,45,45)}],
+ ['เพิ่มรอยพับเปลือกตาและคิ้ว',()=>{L(190,530,450,440);L(450,440,730,500);L(160,400,720,340)}]],
+nose:[['ลากสันจมูกและลูกกลมปลายจมูก',()=>{L(415,300,390,720);L(485,300,510,720);E(450,780,95,85)}],['เติมปีกจมูกสองข้างและรูจมูก',()=>{E(330,800,60,55);E(570,800,60,55);E(390,845,32,14);E(510,845,32,14)}]],
+mouth:[['ลากเส้นกลางปาก',()=>L(220,600,680,600)],['ริมฝีปากบนมีหยักตรงกลางและบางกว่าริมล่าง',()=>{[[220,600,360,480],[360,480,450,530],[450,530,540,480],[540,480,680,600]].forEach(a=>L(...a));U.beginPath();U.moveTo(220,600);U.quadraticCurveTo(450,850,680,600);U.stroke()}]],
+ear:[['ร่างรูปไข่เอียงไปด้านหลังเล็กน้อย',()=>E(450,600,180,320)],['วาดขอบหูด้านใน ติ่งหู และรูหู',()=>{E(465,540,115,210);E(400,650,50,70);E(430,860,70,45)}]],
+free:[['หมุนโมเดลให้ได้มุมที่ต้องการ แล้วกด "ลอกมุมมองโมเดลนี้" เลือกชิ้นจากดัชนีและกด "เน้นชิ้นที่เลือก" เพื่อลอกทีละอวัยวะ',()=>{}]]};
+function guides(){const a=LES[$('les').value];U.clearRect(0,0,900,1200);
+ gridLines();
+ if(traced)put(U,.35);
+ $('steptext').textContent=`ขั้น ${step+1}/${a.length}: ${a[step][0]}`;
+ if(!show)return;U.strokeStyle=U.fillStyle='#2f8f9d';U.lineWidth=2.5;U.font='20px sans-serif';
+ for(let i=0;i<=step;i++)a[i][1]()}
+const snap=()=>{hist.push(D.getImageData(0,0,900,1200));if(hist.length>15)hist.shift()};
+const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*900/r.width,(e.clientY-r.top)*1200/r.height]};
+let pid=null;
+cv.onpointerdown=e=>{if(adj){cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,pos(e));return}if(e.pointerType==='pen')pen=true;if(pid!==null||(pen&&e.pointerType==='touch'))return;pid=e.pointerId;cv.setPointerCapture(pid);snap();last=pos(e);move(e)};
+function move(e){if(e.pointerId!==pid)return;const p=pos(e);D.globalCompositeOperation=erase?'destination-out':'source-over';D.strokeStyle=$('ink').value;D.lineCap='round';
+ D.lineWidth=$('size').value*(erase?6:e.pointerType==='pen'?.4+e.pressure*1.6:1);D.beginPath();D.moveTo(...last);D.lineTo(p[0]+.1,p[1]);D.stroke();last=p}
+let adj=false;const pts=new Map();
+function zoom(f,cx,cy){if(!traced)return;f=Math.max(.02,traced.s*f)/traced.s;traced.x=cx-(cx-traced.x)*f;traced.y=cy-(cy-traced.y)*f;traced.s*=f;guides()}
+function lock(on){adj=!on;pts.clear();pid=null;$('lock').textContent=on?'ปลดล็อกแบบ':'ล็อกแบบแล้วเริ่มวาด';$('adjbar').hidden=!traced;$('zin').hidden=$('zout').hidden=on}
+function place(t){traced=t;lock(false);guides()}
+$('lock').onclick=()=>lock(adj);$('zin').onclick=()=>zoom(1.08,450,600);$('zout').onclick=()=>zoom(1/1.08,450,600);
+cv.onwheel=e=>{if(!adj)return;e.preventDefault();zoom(e.deltaY<0?1.05:1/1.05,...pos(e))};
+cv.onpointermove=e=>{if(!adj)return move(e);if(!pts.has(e.pointerId))return;const o=pts.get(e.pointerId),n=pos(e),other=[...pts].find(a=>a[0]!==e.pointerId);pts.set(e.pointerId,n);
+ if(other){const q=other[1],d0=Math.hypot(o[0]-q[0],o[1]-q[1]),d1=Math.hypot(n[0]-q[0],n[1]-q[1]);traced.x+=(n[0]-o[0])/2;traced.y+=(n[1]-o[1])/2;if(d0>10)zoom(d1/d0,(n[0]+q[0])/2,(n[1]+q[1])/2);else guides()}
+ else{traced.x+=n[0]-o[0];traced.y+=n[1]-o[1];guides()}};
+cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);if(e.pointerId===pid)pid=null};
+$('les').onchange=()=>{step=0;traced=null;adj=false;$('adjbar').hidden=true;snap();D.clearRect(0,0,900,1200);guides()};
+$('prev').onclick=()=>{step=Math.max(0,step-1);guides()};$('next').onclick=()=>{step=Math.min(LES[$('les').value].length-1,step+1);guides()};
+$('guide').onclick=()=>{show=!show;$('guide').textContent=show?'ซ่อนเส้นครู':'แสดงเส้นครู';guides()};
+const tool=v=>{erase=v;$('penb').setAttribute('aria-pressed',!v);$('era').setAttribute('aria-pressed',v)};$('penb').onclick=()=>tool(false);$('era').onclick=()=>tool(true);
+$('undo').onclick=()=>{if(hist.length)D.putImageData(hist.pop(),0,0)};$('clr').onclick=()=>{snap();D.clearRect(0,0,900,1200)};
+$('save').onclick=()=>{const u=sheet(),a=document.createElement('a');a.download='anatomy-drawing.png';a.href=u;a.click();$('out').innerHTML='<p>ถ้าไฟล์ไม่ดาวน์โหลด ให้แตะค้างที่รูปแล้วเลือกบันทึก</p>';const i=new Image();i.src=u;i.style.maxWidth='280px';$('out').append(i)};
+function put(x,al){const t=traced;x.globalAlpha=al;x.drawImage(t.img,t.x,t.y,t.img.width*t.s,t.img.height*t.s);x.globalAlpha=1}
+function gridLines(){U.lineWidth=1;U.strokeStyle='#d5dfe2';for(let i=1;i<4;i++)L(i*225,0,i*225,1200);for(let i=1;i<8;i++)L(0,i*150,900,i*150)}
+// กรอบ 3:4 ที่พอดีตัวแบบ
+function fit(src){const k=200/src.width,c=document.createElement('canvas');c.width=200;c.height=Math.ceil(src.height*k);const x=c.getContext('2d');x.drawImage(src,0,0,c.width,c.height);
+ const d=x.getImageData(0,0,c.width,c.height).data;let a=1e9,b=1e9,e=-1,f=-1;for(let j=0;j<d.length;j+=4)if(d[j+3]>30){const X=j/4%200,Y=j/4/200|0;a=Math.min(a,X);e=Math.max(e,X);b=Math.min(b,Y);f=Math.max(f,Y)}
+ if(e<0)return null;let w=(e-a+1)/k*1.1,h=(f-b+1)/k*1.1;w=Math.max(w,h*.75);h=w/.75;return[(a+e+1)/2/k-w/2,(b+f+1)/2/k-h/2,w,h]}
+$('trace').onclick=()=>{if(!window.snapModel)return;const src=window.snapModel(),r=fit(src);if(!r)return;const c=document.createElement('canvas');c.width=src.width;c.height=src.height;c.getContext('2d').drawImage(src,0,0);const k=900/r[2];place({img:c,x:-r[0]*k,y:-r[1]*k,s:k,fit:true});$('desk').scrollIntoView({block:'nearest'})};
+$('photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{const k=Math.min(900/i.width,1200/i.height);place({img:i,x:(900-i.width*k)/2,y:(1200-i.height*k)/2,s:k})};i.src=URL.createObjectURL(f)};
+const sheet=()=>{const c=document.createElement('canvas');c.width=900;c.height=1200;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,900,1200);x.drawImage(cv,0,0);return c.toDataURL()};
+$('print').onclick=()=>{$('out').innerHTML='';const i=new Image();i.id='printimg';i.onload=()=>window.print();i.src=sheet();$('out').append(i)};
+$('grade').onclick=()=>{const c=document.createElement('canvas');c.width=900;c.height=1200;const x=c.getContext('2d',{willReadFrequently:true});
+ if(traced&&traced.fit){put(x,1)}else if($('les').value!=='free'){const old=U,keep=step,vis=show;U=x;x.strokeStyle='#000';x.lineWidth=4;x.fillStyle='transparent';const a=LES[$('les').value];a.forEach(q=>q[1]());U=old}
+ else{$('score').textContent='กด "ลอกมุมมองโมเดลนี้" หรือเลือกบทเรียนก่อน';return}
+ const R=x.getImageData(0,0,900,1200).data,M=D.getImageData(0,0,900,1200).data,N=8,W=900/N|0,H2=1200/N|0;
+ const cells=(d)=>{const g=new Uint8Array((W+1)*H2);for(let y=0;y<1200;y+=2)for(let X=0;X<900;X+=2)if(d[(y*900+X)*4+3]>40)g[(y/N|0)*(W+1)+(X/N|0)]=1;return g};
+ let ref=cells(R);const me=cells(M);
+ if(traced&&traced.fit){const o=ref.map((v,i)=>v&&!(ref[i-1]&&ref[i+1]&&ref[i-W-1]&&ref[i+W+1])?1:0);ref=o}
+ const near=(g,i)=>[-2,-1,0,1,2].some(a=>[-2,-1,0,1,2].some(b=>g[i+a*(W+1)+b]));
+ let m=0,mh=0,r=0,rh=0;me.forEach((v,i)=>{if(v){m++;if(near(ref,i))mh++}});ref.forEach((v,i)=>{if(v){r++;if(near(me,i))rh++}});
+ if(!m||!r){$('score').textContent='ยังไม่มีเส้นให้ตรวจ';return}
+ const P=mh/m,C=rh/r,sc=Math.round(200*P*C/((P+C)||1));
+ $('score').textContent=`คะแนนสัดส่วน ${sc}/100 · เส้นตรงตำแหน่ง ${Math.round(P*100)}% · วาดครบ ${Math.round(C*100)}% ${sc>=75?'สัดส่วนดีมาก':sc>=50?'ใกล้แล้ว ลองเทียบเส้นตารางอีกครั้ง':'ลองแสดงเส้นครูแล้วฝึกตามทีละขั้น'}`};
+const stage=$('stage'),home=stage.parentNode,mark=$('views');
+$('split').onclick=()=>{const on=$('desk').classList.toggle('two');on?$('desk').prepend(stage):home.insertBefore(stage,mark);$('split').textContent=on?'ปิดโมเดลคู่กัน':'ดูโมเดลคู่กัน'};
+guides();
+// YouTube
+try{$('ytkey').value=localStorage.getItem('ytkey')||''}catch(e){}
+$('ytkey').onchange=()=>{try{localStorage.setItem('ytkey',$('ytkey').value.trim())}catch(e){}};
+const play=id=>{$('player').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="วิดีโอ YouTube"></iframe>`;$('player').scrollIntoView({block:'nearest'})};
+async function search(){const q=$('ytq').value.trim(),key=$('ytkey').value.trim(),msg=$('ytmsg');if(!q)return;
+ const m=q.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);if(m)return play(m[1]);
+ $('ytres').textContent='';
+ if(!key){msg.innerHTML=`ยังไม่ได้ใส่ API key <a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}">เปิดผลค้นหาใน YouTube</a> แล้วคัดลอกลิงก์มาวางช่องนี้ได้`;return}
+ msg.textContent='กำลังค้นหา';
+ try{const r=await fetch('https://www.googleapis.com/youtube/v3/search?'+new URLSearchParams({part:'snippet',type:'video',videoEmbeddable:'true',safeSearch:'strict',maxResults:8,q,key})),j=await r.json();
+  if(!r.ok)throw new Error(j.error.message);msg.textContent=j.items.length?'':'ไม่พบวิดีโอ ลองคำค้นอื่น';
+  j.items.forEach(v=>{const b=document.createElement('button'),i=new Image(),t=document.createElement('div');i.src=v.snippet.thumbnails.medium.url;i.alt='';t.innerHTML=v.snippet.title;b.append(i,t);b.onclick=()=>play(v.id.videoId);$('ytres').append(b)})
+ }catch(e){msg.textContent='ค้นหาไม่สำเร็จ ตรวจ API key หรือโควตา: '+e.message}}
+$('ytgo').onclick=search;$('ytq').onkeydown=e=>{if(e.key==='Enter')search()};
+})();
+</script>
+
   <p class="foot">แบบจำลองเป็นร่างชายผู้ใหญ่ปกติ ขนาดและรูปร่างของแต่ละคนแตกต่างกัน ปอกับตับในแบบจำลองสร้างรูปทรงโดยประมาณจากแนวหลอดลมและหลอดเลือด ไม่มีกล้ามเนื้อหน้าท้องตรง กล้ามเนื้อหลังกว้าง และกล้ามเนื้อใบหน้าหลายมัดในชุดข้อมูลนี้ ใช้ควบคู่กับตำราและแผนภาพมาตรฐานของหลักสูตร</p>
   <p class="foot">พัฒนาเว็บโดย นายศุภกิตติ์ มูลประสิทธิ์ (อ๊อฟ)</p>
   <p class="foot">ข้อมูลรูปทรง: BodyParts3D, &copy; The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC Attribution 4.0 International</a> (Mitsuhashi et al., 2009) ปรับลดจำนวนรูปหลายเหลี่ยมและจัดกลุ่มจากชุดที่เผยแพร่ในโครงการ <a href="https://github.com/ashemag/human-atlas" target="_blank" rel="noopener">Human Atlas</a> (MIT) คำอธิบายภาษาไทยจัดทำเพิ่มโดยผู้พัฒนา</p>
@@ -282,16 +434,25 @@ const INFO={"skin":{"sys":["integ"],"loc":"ห่อหุ้มร่างก�
     rim.position.copy(camera.position).add(new THREE.Vector3(0.2, 0.6, -2.5));
     const pulsing = sel && t < pulseUntil;
     if (pulsing || hover || (sel && items.length)) pulseMats(t, pulsing);
+    if (quiz && quiz.target) { pulseMats(t, pulsing); again = true; }
     if (pulsing) again = true;
     if (dirty) { renderer.render(scene, camera); dirty = false; }
     if (again) invalidate();
   }
   function pulseMats(t, pulsing) {
     items.forEach(it => {
+      const target = !!(quiz && quiz.target === it.id);
+      if (target) {
+        const k = 0.5 + 0.5 * Math.sin(t / 160);
+        it.mat.emissive.set(0xffd400); it.mat.emissiveIntensity = 0.05 + 1.1 * k;
+        if (it.mat.depthTest) { it.mat.depthTest = false; it.mat.transparent = true; it.mat.opacity = 1; it.mat.needsUpdate = true; it.pieces.forEach(m => { m.renderOrder = 999; }); }
+        it.glow = -1; dirty = true; return;
+      }
+      if (!it.mat.depthTest) { it.mat.depthTest = true; it.mat.emissive.set(0x19b8c8); it.pieces.forEach(m => { m.renderOrder = 0; }); it.glow = -1; }
       let e = 0;
       if (it.id === sel) e = pulsing ? 0.28 + 0.26 * Math.sin(t / 170) : 0.24;
       else if (it.id === hover) e = 0.16;
-      else if (quiz && quiz.target === it.id) e = 0.4 + 0.22 * Math.sin(t / 170);
+      
       if (it.glow !== e) { it.glow = e; it.mat.emissiveIntensity = e; dirty = true; }
     });
   }
@@ -362,6 +523,7 @@ const INFO={"skin":{"sys":["integ"],"loc":"ห่อหุ้มร่างก�
       else if (xray) op = 0.7;
       if (isolate && sel && it.id !== sel) op = Math.min(op, 0.1);
       if (sysFilter && !it.sys.includes(sysFilter)) op = Math.min(op, 0.1);
+      if (quiz && quiz.target) op = it.id === quiz.target ? 1 : Math.min(op, 0.12);
       const tr = op < 0.99;
       if (it.mat.opacity !== op || it.mat.transparent !== tr) {
         it.mat.opacity = op; it.mat.transparent = tr; it.mat.depthWrite = !tr || op > 0.5; it.mat.needsUpdate = true;
@@ -481,12 +643,12 @@ const INFO={"skin":{"sys":["integ"],"loc":"ห่อหุ้มร่างก�
     quizcard.hidden = false; $('quizbtn').setAttribute('aria-pressed', 'true'); renderQ();
     quizcard.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
   }
-  function closeQuiz() { quiz = null; quizcard.hidden = true; $('quizbtn').setAttribute('aria-pressed', 'false'); invalidate(); }
+  function closeQuiz() { quiz = null; quizcard.hidden = true; $('quizbtn').setAttribute('aria-pressed', 'false'); pulseMats(0, false); refresh(); invalidate(); }
   function renderQ() {
-    if (quiz.i >= quiz.qs.length) { quiz.target = null; return renderResult(); }
+    if (quiz.i >= quiz.qs.length) { quiz.target = null; pulseMats(0, false); refresh(); invalidate(); return renderResult(); }
     const q = quiz.qs[quiz.i], it = q.it;
     quiz.target = it.id; sel = null; showInfo(null); markList();
-    reveal(it); focusItem(it);
+    reveal(it); refresh(); focusItem(it);
     const ask = q.type === 'name' ? 'ชิ้นส่วนที่เรืองแสงบนแบบจำลองคืออะไร' : `ข้อใดคือหน้าที่ของ <b>${it.th}</b> (ชิ้นส่วนที่เรืองแสงบนแบบจำลอง)`;
     quizcard.innerHTML =
       `<div class="q-row"><strong>ทดสอบตัวเอง</strong><span class="score">ข้อ ${quiz.i + 1}/${quiz.qs.length} · ถูก ${quiz.score}</span></div>` +
@@ -520,6 +682,7 @@ const INFO={"skin":{"sys":["integ"],"loc":"ห่อหุ้มร่างก�
 
   /* ---------- การเลือกด้วยการแตะ ---------- */
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  window.snapModel = () => { renderer.render(scene, camera); return canvas; };
   function pick(ev) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
