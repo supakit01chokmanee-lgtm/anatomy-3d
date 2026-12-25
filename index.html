@@ -236,7 +236,7 @@ body { padding-bottom: 76px; }
   <h2>ค้นหาวิดีโอ YouTube</h2>
   <div class="sbar"><input class="search" id="ytq" placeholder="เช่น กายวิภาคหัวใจ หรือวางลิงก์วิดีโอ"><button type="button" class="tool solid" id="ytgo">ค้นหา</button></div>
   <details><summary>ตั้งค่า YouTube API key</summary><div class="sbar"><input class="search" id="ytkey" type="password" placeholder="วาง API key (เก็บไว้ในเครื่องนี้เท่านั้น)"></div></details>
-  <p id="ytmsg" aria-live="polite"></p><div id="player"></div><div id="ytres"></div>
+  <p id="ytmsg" aria-live="polite"></p><div id="player"><div class="screen">ค้นหาแล้วแตะคลิปเพื่อดูที่จอนี้</div></div><div id="ytres"></div>
 </section>
 <style>
 .studio{margin-top:0}.studio h2{font:600 20px var(--f-display);margin:0 0 8px}.sbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
@@ -246,6 +246,7 @@ body { padding-bottom: 76px; }
 .paper canvas{position:absolute;inset:0;width:100%;height:100%}#draw{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .mframe{position:absolute;pointer-events:none;border:1px solid var(--accent);background-image:linear-gradient(90deg,var(--accent) 1px,transparent 1px),linear-gradient(var(--accent) 1px,transparent 1px);background-size:25% 12.5%;opacity:.45}
 @media print{body *{visibility:hidden}#printimg{visibility:visible;position:fixed;inset:0;width:100%;height:100%;object-fit:contain}}
+.screen{aspect-ratio:16/9;background:#000;color:#bbb;border-radius:10px;display:grid;place-items:center;text-align:center;padding:12px;margin-bottom:10px}
 #player iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px}#ytres{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 #ytres button{border:1px solid var(--line);background:var(--stage);border-radius:10px;padding:6px;text-align:left}#ytres img{width:100%}
 </style>
@@ -344,10 +345,12 @@ const stage=$('stage'),home=stage.parentNode,mark=$('views');
 $('split').onclick=()=>{const on=$('desk').classList.toggle('two');on?$('desk').prepend(stage):home.insertBefore(stage,mark);$('split').textContent=on?'ปิดโมเดลคู่กัน':'ดูโมเดลคู่กัน'};
 guides();
 // YouTube
+const SITE_KEY=''; // วาง API key ระหว่างเครื่องหมาย ' ' เพื่อให้ทุกคนค้นหาได้
+if(SITE_KEY)$('ytkey').closest('details').hidden=true;
 try{$('ytkey').value=localStorage.getItem('ytkey')||''}catch(e){}
 $('ytkey').onchange=()=>{try{localStorage.setItem('ytkey',$('ytkey').value.trim())}catch(e){}};
 const play=id=>{$('player').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="วิดีโอ YouTube"></iframe>`;$('player').scrollIntoView({block:'nearest'})};
-async function search(){const q=$('ytq').value.trim(),key=$('ytkey').value.trim(),msg=$('ytmsg');if(!q)return;
+async function search(){const q=$('ytq').value.trim(),key=SITE_KEY||$('ytkey').value.trim(),msg=$('ytmsg');if(!q)return;
  const m=q.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);if(m)return play(m[1]);
  $('ytres').textContent='';
  if(!key){msg.innerHTML=`ยังไม่ได้ใส่ API key <a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}">เปิดผลค้นหาใน YouTube</a> แล้วคัดลอกลิงก์มาวางช่องนี้ได้`;return}
