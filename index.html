@@ -318,7 +318,7 @@ $('prev').onclick=()=>{step=Math.max(0,step-1);guides()};$('next').onclick=()=>{
 $('guide').onclick=()=>{show=!show;$('guide').textContent=show?'ซ่อนเส้นครู':'แสดงเส้นครู';guides()};
 const tool=v=>{erase=v;$('penb').setAttribute('aria-pressed',!v);$('era').setAttribute('aria-pressed',v)};$('penb').onclick=()=>tool(false);$('era').onclick=()=>tool(true);
 $('undo').onclick=()=>{if(hist.length)D.putImageData(hist.pop(),0,0)};$('clr').onclick=()=>{snap();D.clearRect(0,0,900,1200)};
-$('save').onclick=()=>{const u=sheet(),a=document.createElement('a');a.download='anatomy-drawing.png';a.href=u;a.click();$('out').innerHTML='<p>ถ้าไฟล์ไม่ดาวน์โหลด ให้แตะค้างที่รูปแล้วเลือกบันทึก</p>';const i=new Image();i.src=u;i.style.maxWidth='280px';$('out').append(i)};
+$('save').onclick=()=>{const u=sheet(),a=document.createElement('a');a.download='anatomy-drawing.png';a.href=u;a.click();$('out').innerHTML='<p>ถ้าไฟล์ไม่ดาวน์โหลด ให้แตะค้างที่รูปแล้วเลือกบันทึก</p>';const i=new Image();i.src=u;i.style.maxWidth='280px';const del=document.createElement('button');del.type='button';del.className='tool';del.textContent='ลบภาพนี้';del.style.display='block';del.onclick=()=>{$('out').innerHTML=''};$('out').append(i,del)};
 function put(x,al){const t=traced;x.globalAlpha=al;x.drawImage(t.img,t.x,t.y,t.img.width*t.s,t.img.height*t.s);x.globalAlpha=1}
 function gridLines(){U.lineWidth=1;U.strokeStyle='#d5dfe2';for(let i=1;i<4;i++)L(i*225,0,i*225,1200);for(let i=1;i<8;i++)L(0,i*150,900,i*150)}
 // กรอบ 3:4 ที่พอดีตัวแบบ
@@ -327,7 +327,7 @@ function fit(src){const k=200/src.width,c=document.createElement('canvas');c.wid
  if(e<0)return null;let w=(e-a+1)/k*1.1,h=(f-b+1)/k*1.1;w=Math.max(w,h*.75);h=w/.75;return[(a+e+1)/2/k-w/2,(b+f+1)/2/k-h/2,w,h]}
 $('trace').onclick=()=>{if(!window.snapModel)return;const src=window.snapModel(),r=fit(src);if(!r)return;const c=document.createElement('canvas');c.width=src.width;c.height=src.height;c.getContext('2d').drawImage(src,0,0);const k=900/r[2];place({img:c,x:-r[0]*k,y:-r[1]*k,s:k,fit:true});$('desk').scrollIntoView({block:'nearest'})};
 $('photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{const k=Math.min(900/i.width,1200/i.height);place({img:i,x:(900-i.width*k)/2,y:(1200-i.height*k)/2,s:k})};i.src=URL.createObjectURL(f)};
-const sheet=()=>{const c=document.createElement('canvas');c.width=900;c.height=1200;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,900,1200);x.drawImage(cv,0,0);return c.toDataURL()};
+const sheet=()=>{const c=document.createElement('canvas');c.width=900;c.height=1200;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,900,1200);if(traced)put(x,.35);x.drawImage(cv,0,0);return c.toDataURL()};
 $('print').onclick=()=>{$('out').innerHTML='';const i=new Image();i.id='printimg';i.onload=()=>window.print();i.src=sheet();$('out').append(i)};
 $('grade').onclick=()=>{const c=document.createElement('canvas');c.width=900;c.height=1200;const x=c.getContext('2d',{willReadFrequently:true});
  if(traced&&traced.fit){put(x,1)}else if($('les').value!=='free'){const old=U,keep=step,vis=show;U=x;x.strokeStyle='#000';x.lineWidth=4;x.fillStyle='transparent';const a=LES[$('les').value];a.forEach(q=>q[1]());U=old}
