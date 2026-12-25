@@ -345,7 +345,7 @@ const stage=$('stage'),home=stage.parentNode,mark=$('views');
 $('split').onclick=()=>{const on=$('desk').classList.toggle('two');on?$('desk').prepend(stage):home.insertBefore(stage,mark);$('split').textContent=on?'ปิดโมเดลคู่กัน':'ดูโมเดลคู่กัน'};
 guides();
 // YouTube
-const SITE_KEY=''; // วาง API key ระหว่างเครื่องหมาย ' ' เพื่อให้ทุกคนค้นหาได้
+const SITE_KEY='AIzaSyBqDg4uWs5W2cZ06fmlZ0PThBtBH7uKxfo'; // วาง API key ระหว่างเครื่องหมาย ' ' เพื่อให้ทุกคนค้นหาได้
 if(SITE_KEY)$('ytkey').closest('details').hidden=true;
 try{$('ytkey').value=localStorage.getItem('ytkey')||''}catch(e){}
 $('ytkey').onchange=()=>{try{localStorage.setItem('ytkey',$('ytkey').value.trim())}catch(e){}};
